@@ -1,0 +1,8 @@
+{
+  "name": "loop-recycling",
+  "private": true,
+  "scripts": {
+    "dev": "npx serve .",
+    "build": "node scripts/build.js"
+  }
+}
