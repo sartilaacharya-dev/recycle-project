@@ -1,6 +1,9 @@
 {
   "name": "loop-recycling",
   "private": true,
+  "engines": {
+    "node": "22.x"
+  },
   "scripts": {
     "dev": "npx serve .",
     "build": "node scripts/build.js"
