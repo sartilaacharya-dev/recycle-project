@@ -191,6 +191,23 @@
     .button-secondary { border: 1px solid var(--ink); background: transparent; color: var(--ink); }
     .arcade-footnote { margin: 18px 0 0; color: var(--muted); font-size: .78rem; line-height: 1.55; }
 
+    .visitors { background: #fffdf6; }
+    .visitor-card { padding: clamp(24px, 5vw, 48px); border: 1px solid var(--line); border-radius: var(--radius); background: #e7f2dc; }
+    .visitor-count { display: block; margin: 18px 0 8px; font-size: clamp(2.5rem, 6vw, 4.5rem); font-weight: 1000; letter-spacing: -.08em; line-height: 1; }
+    .visitor-status, .visitor-note { color: var(--muted); font-size: .88rem; line-height: 1.6; }
+    .visitor-names { display: flex; flex-wrap: wrap; gap: 9px; margin: 22px 0 0; padding: 0; list-style: none; }
+    .visitor-names li { padding: 10px 15px; border: 1px solid #17282020; border-radius: 999px; background: #fffdf6; font-size: .88rem; font-weight: 800; }
+    .visitor-dialog { width: min(460px, calc(100% - 32px)); padding: 0; border: 2px solid var(--ink); border-radius: 24px; background: #fffdf6; color: var(--ink); box-shadow: 0 20px 70px #17282040; }
+    .visitor-dialog::backdrop { background: #17282099; }
+    .visitor-form { display: grid; gap: 14px; padding: 28px; }
+    .visitor-form h2 { margin: 0; font-size: 1.7rem; letter-spacing: -.05em; }
+    .visitor-form p { margin: 0; color: var(--muted); font-size: .9rem; line-height: 1.6; }
+    .visitor-form label { font-size: .88rem; font-weight: 900; }
+    .visitor-form input { width: 100%; min-height: 48px; margin-top: 7px; padding: 10px 13px; border: 1px solid #17282045; border-radius: 12px; background: white; color: var(--ink); font: inherit; }
+    .visitor-form input:focus-visible { outline: 3px solid var(--orange); outline-offset: 2px; }
+    .visitor-form-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+    .visitor-error { min-height: 1.4em; color: #a52e20 !important; font-weight: 800; }
+
     .challenge { background: var(--orange); }
     .challenge-grid { display: grid; grid-template-columns: 1fr .8fr; align-items: center; gap: 70px; }
     .challenge .eyebrow { color: #62321f; }
@@ -262,6 +279,7 @@
         <a href="#why">Why loop?</a>
         <a href="#how">How it works</a>
         <a href="#arcade">Play games</a>
+        <a href="#visitors">Visitors</a>
         <a href="#challenge">Take action</a>
         <a class="nav-cta" href="#sort">Sort it out <span aria-hidden="true">↗</span></a>
       </div>
@@ -393,7 +411,7 @@
           <div id="game-content"></div>
           <p class="game-feedback" id="game-feedback" aria-live="polite"></p>
         </article>
-        <p class="arcade-footnote">Games are for learning and fun—not a substitute for your local recycling rules. Scores last until you refresh or leave this page; no account or personal data is collected.</p>
+        <p class="arcade-footnote">Games are for learning and fun—not a substitute for your local recycling rules. Game scores last until you refresh or leave this page and aren’t collected.</p>
       </div>
     </section>
 
@@ -428,6 +446,22 @@
         </article>
       </div>
     </section>
+
+    <section class="visitors" id="visitors">
+      <div class="wrap">
+        <div class="intro-row">
+          <div><p class="eyebrow">The Loop! community</p><h2 class="section-title">Who’s in<br>the loop?</h2></div>
+          <p>Visitors can add a first name or nickname once on this browser. Names shown here are public.</p>
+        </div>
+        <article class="visitor-card" aria-live="polite">
+          <span class="eyebrow">Approximate named browsers</span>
+          <strong class="visitor-count" id="visitor-count">—</strong>
+          <p class="visitor-status" id="visitor-status">Connecting to the visitor list…</p>
+          <ul class="visitor-names" id="visitor-names" aria-label="Visitor names"></ul>
+          <p class="visitor-note">Only visitors who submit a name are counted; skipped visits aren’t included. This is based on browser storage, not verified identities, so one person may be counted more than once across browsers or devices.</p>
+        </article>
+      </div>
+    </section>
   </main>
 
   <footer class="footer">
@@ -437,6 +471,21 @@
       <a href="#top">Back to top ↑</a>
     </div>
   </footer>
+
+  <dialog class="visitor-dialog" id="visitor-dialog" aria-labelledby="visitor-dialog-title">
+    <form class="visitor-form" id="visitor-form">
+      <h2 id="visitor-dialog-title">Welcome to the loop!</h2>
+      <p>Add a first name or nickname to our visitor list. It will be stored in Supabase and visible to everyone on this page. You can skip this.</p>
+      <label for="visitor-name">First name or nickname
+        <input id="visitor-name" name="display_name" maxlength="60" autocomplete="given-name" required>
+      </label>
+      <p class="visitor-error" id="visitor-error" role="status"></p>
+      <div class="visitor-form-actions">
+        <button class="button" type="submit">Add my name</button>
+        <button class="button button-secondary" id="visitor-skip" type="button">Not now</button>
+      </div>
+    </form>
+  </dialog>
 
   <script>
     const materialInfo = {
@@ -999,6 +1048,129 @@
       if (card && !card.disabled) flipMemoryCard(Number(card.dataset.card));
     });
     renderCatalog();
+
+    const SUPABASE_URL = "https://YOUR_PROJECT_ID.supabase.co";
+    const SUPABASE_PUBLIC_KEY = "YOUR_SUPABASE_PUBLIC_KEY";
+    const visitorIdKey = "loop-visitor-id";
+    const visitorCount = document.getElementById("visitor-count");
+    const visitorStatus = document.getElementById("visitor-status");
+    const visitorNames = document.getElementById("visitor-names");
+    const visitorDialog = document.getElementById("visitor-dialog");
+    const visitorForm = document.getElementById("visitor-form");
+    const visitorName = document.getElementById("visitor-name");
+    const visitorError = document.getElementById("visitor-error");
+
+    function isSupabaseConfigured() {
+      return !SUPABASE_URL.includes("YOUR_PROJECT_ID") &&
+        !SUPABASE_PUBLIC_KEY.includes("YOUR_SUPABASE_PUBLIC_KEY");
+    }
+
+    function getVisitorId() {
+      const savedId = window.localStorage.getItem(visitorIdKey);
+      if (savedId && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(savedId)) {
+        return savedId;
+      }
+      return null;
+    }
+
+    async function fetchVisitors() {
+      const response = await fetch(SUPABASE_URL + "/rest/v1/app_visitors?select=display_name,created_at&order=created_at.desc&limit=1000", {
+        headers: {
+          apikey: SUPABASE_PUBLIC_KEY,
+          Prefer: "count=exact"
+        }
+      });
+      if (!response.ok) throw new Error("Could not load visitor names (HTTP " + response.status + ").");
+      const visitors = await response.json();
+      const range = response.headers.get("content-range");
+      const total = range && range.includes("/") ? Number(range.split("/")[1]) : NaN;
+      visitorCount.textContent = numberFormat.format(Number.isFinite(total) ? total : visitors.length);
+      visitorNames.replaceChildren(...visitors.map(visitor => {
+        const item = document.createElement("li");
+        item.textContent = visitor.display_name;
+        return item;
+      }));
+      visitorStatus.textContent = visitors.length
+        ? "Names are listed newest first (up to 1,000 shown)."
+        : "Be the first to join the loop!";
+    }
+
+    if (!isSupabaseConfigured()) {
+      visitorStatus.textContent = "Visitor tracking isn’t connected yet. Add your Supabase project URL and public anon key in index.html.";
+    } else {
+      try {
+        const existingVisitorId = getVisitorId();
+        fetchVisitors().catch(error => {
+          console.error(error);
+          visitorStatus.textContent = "We couldn’t load the visitor list. Please try again later.";
+        }).finally(() => {
+          if (!existingVisitorId) visitorDialog.showModal();
+        });
+      } catch (error) {
+        console.error(error);
+        visitorStatus.textContent = "Browser storage is unavailable, so this browser can’t be counted.";
+      }
+    }
+
+    document.getElementById("visitor-skip").addEventListener("click", () => visitorDialog.close());
+    visitorForm.addEventListener("submit", async event => {
+      event.preventDefault();
+      const displayName = visitorName.value.trim();
+      if (!displayName) {
+        visitorError.textContent = "Please enter a name or nickname.";
+        visitorName.focus();
+        return;
+      }
+      visitorError.textContent = "";
+      const submitButton = visitorForm.querySelector('button[type="submit"]');
+      submitButton.disabled = true;
+      let visitorId;
+      try {
+        visitorId = getVisitorId();
+        if (!visitorId) {
+          visitorId = crypto.randomUUID();
+          const response = await fetch(SUPABASE_URL + "/rest/v1/app_visitors?on_conflict=visitor_id", {
+            method: "POST",
+            headers: {
+              apikey: SUPABASE_PUBLIC_KEY,
+              "Content-Type": "application/json",
+              Prefer: "resolution=ignore-duplicates,return=minimal"
+            },
+            body: JSON.stringify({ visitor_id: visitorId, display_name: displayName })
+          });
+          if (!response.ok) throw new Error("Could not save your name (HTTP " + response.status + ").");
+        }
+      } catch (error) {
+        console.error(error);
+        visitorError.textContent = "We couldn’t save your name. Please try again.";
+        submitButton.disabled = false;
+        return;
+      }
+      try {
+        window.localStorage.setItem(visitorIdKey, visitorId);
+      } catch (error) {
+        console.error(error);
+        visitorDialog.close();
+        visitorStatus.textContent = "Your name was saved, but this browser couldn’t remember it. You may be counted again later.";
+        try {
+          await fetchVisitors();
+        } catch (refreshError) {
+          console.error(refreshError);
+          visitorStatus.textContent = "Your name was saved, but this browser couldn’t remember it or refresh the visitor list.";
+        }
+        submitButton.disabled = false;
+        return;
+      }
+      visitorDialog.close();
+      try {
+        await fetchVisitors();
+      } catch (error) {
+        console.error(error);
+        visitorStatus.textContent = "Your name was saved, but we couldn’t refresh the visitor list.";
+      } finally {
+        submitButton.disabled = false;
+      }
+    });
   </script>
 </body>
 </html>
