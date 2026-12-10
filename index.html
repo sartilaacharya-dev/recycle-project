@@ -1049,8 +1049,8 @@
     });
     renderCatalog();
 
-    const SUPABASE_URL = "https://YOUR_PROJECT_ID.supabase.co";
-    const SUPABASE_PUBLIC_KEY = "YOUR_SUPABASE_PUBLIC_KEY";
+    const SUPABASE_URL = "https://nrkvhqvpbbstyerjrung.supabase.co";
+    const SUPABASE_PUBLIC_KEY = "sb_publishable_v20Bi-dAsoBBuDgA08u24Q_RjO1zzOy";
     const visitorIdKey = "loop-visitor-id";
     const visitorCount = document.getElementById("visitor-count");
     const visitorStatus = document.getElementById("visitor-status");
@@ -1061,7 +1061,7 @@
     const visitorError = document.getElementById("visitor-error");
 
     function isSupabaseConfigured() {
-      return !SUPABASE_URL.includes("YOUR_PROJECT_ID") &&
+      return SUPABASE_URL.startsWith("https://") &&
         !SUPABASE_PUBLIC_KEY.includes("YOUR_SUPABASE_PUBLIC_KEY");
     }
 
