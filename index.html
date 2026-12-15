@@ -451,10 +451,10 @@
       <div class="wrap">
         <div class="intro-row">
           <div><p class="eyebrow">The Loop! community</p><h2 class="section-title">Who’s in<br>the loop?</h2></div>
-          <p>Visitors can add a first name or nickname once on this browser. Names shown here are public.</p>
+          <p>Visitors can add a first name or nickname once on this browser. Names shown here are public and refreshed automatically.</p>
         </div>
         <article class="visitor-card" aria-live="polite">
-          <span class="eyebrow">Approximate named browsers</span>
+          <span class="eyebrow">Named browsers</span>
           <strong class="visitor-count" id="visitor-count">—</strong>
           <p class="visitor-status" id="visitor-status">Connecting to the visitor list…</p>
           <ul class="visitor-names" id="visitor-names" aria-label="Visitor names"></ul>
@@ -1074,24 +1074,43 @@
     }
 
     async function fetchVisitors() {
-      const response = await fetch(SUPABASE_URL + "/rest/v1/app_visitors?select=display_name,created_at&order=created_at.desc&limit=1000", {
-        headers: {
-          apikey: SUPABASE_PUBLIC_KEY,
-          Prefer: "count=exact"
-        }
-      });
-      if (!response.ok) throw new Error("Could not load visitor names (HTTP " + response.status + ").");
-      const visitors = await response.json();
-      const range = response.headers.get("content-range");
-      const total = range && range.includes("/") ? Number(range.split("/")[1]) : NaN;
-      visitorCount.textContent = numberFormat.format(Number.isFinite(total) ? total : visitors.length);
+      const pageSize = 1000;
+      const visitors = [];
+      let total = null;
+      let offset = 0;
+
+      while (total === null || offset < total) {
+        const response = await fetch(
+          SUPABASE_URL + "/rest/v1/app_visitors?select=display_name,created_at&order=created_at.desc&limit=" + pageSize + "&offset=" + offset,
+          {
+            headers: {
+              apikey: SUPABASE_PUBLIC_KEY,
+              Prefer: "count=exact"
+            },
+            cache: "no-store"
+          }
+        );
+        if (!response.ok) throw new Error("Could not load visitor names (HTTP " + response.status + ").");
+
+        const page = await response.json();
+        visitors.push(...page);
+
+        const range = response.headers.get("content-range");
+        const rangeTotal = range && range.includes("/") ? Number(range.split("/")[1]) : NaN;
+        if (Number.isFinite(rangeTotal)) total = rangeTotal;
+
+        if (page.length < pageSize) break;
+        offset += pageSize;
+      }
+
+      visitorCount.textContent = numberFormat.format(total === null ? visitors.length : total);
       visitorNames.replaceChildren(...visitors.map(visitor => {
         const item = document.createElement("li");
         item.textContent = visitor.display_name;
         return item;
       }));
       visitorStatus.textContent = visitors.length
-        ? "Names are listed newest first (up to 1,000 shown)."
+        ? "All submitted names are listed newest first and refresh every 30 seconds."
         : "Be the first to join the loop!";
     }
 
@@ -1105,6 +1124,22 @@
           visitorStatus.textContent = "We couldn’t load the visitor list. Please try again later.";
         }).finally(() => {
           if (!existingVisitorId) visitorDialog.showModal();
+        });
+        window.setInterval(() => {
+          if (document.visibilityState === "visible") {
+            fetchVisitors().catch(error => {
+              console.error(error);
+              visitorStatus.textContent = "We couldn’t refresh the visitor list. Please try again later.";
+            });
+          }
+        }, 30000);
+        document.addEventListener("visibilitychange", () => {
+          if (document.visibilityState === "visible") {
+            fetchVisitors().catch(error => {
+              console.error(error);
+              visitorStatus.textContent = "We couldn’t refresh the visitor list. Please try again later.";
+            });
+          }
         });
       } catch (error) {
         console.error(error);
