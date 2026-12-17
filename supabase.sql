@@ -25,5 +25,5 @@ create policy "Anyone can register an app visitor"
   to anon
   with check (true);
 
-grant select (visitor_id, display_name, created_at), insert (visitor_id, display_name)
+grant select (display_name, created_at), insert (visitor_id, display_name)
   on public.app_visitors to anon;

@@ -1164,12 +1164,12 @@
         visitorId = getVisitorId();
         if (!visitorId) {
           visitorId = crypto.randomUUID();
-          const response = await fetch(SUPABASE_URL + "/rest/v1/app_visitors?on_conflict=visitor_id", {
+          const response = await fetch(SUPABASE_URL + "/rest/v1/app_visitors", {
             method: "POST",
             headers: {
               apikey: SUPABASE_PUBLIC_KEY,
               "Content-Type": "application/json",
-              Prefer: "resolution=ignore-duplicates,return=minimal"
+              Prefer: "return=minimal"
             },
             body: JSON.stringify({ visitor_id: visitorId, display_name: displayName })
           });
