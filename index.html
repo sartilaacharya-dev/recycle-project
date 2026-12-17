@@ -1173,11 +1173,23 @@
             },
             body: JSON.stringify({ visitor_id: visitorId, display_name: displayName })
           });
-          if (!response.ok) throw new Error("Could not save your name (HTTP " + response.status + ").");
+          if (!response.ok) {
+            const responseText = await response.text();
+            let detail = responseText;
+            try {
+              const errorBody = JSON.parse(responseText);
+              detail = errorBody.message || responseText;
+            } catch {
+              detail = responseText;
+            }
+            throw new Error("HTTP " + response.status + ": " + detail);
+          }
         }
       } catch (error) {
         console.error(error);
-        visitorError.textContent = "We couldn’t save your name. Please try again.";
+        visitorError.textContent = error instanceof Error
+          ? "We couldn’t save your name (" + error.message + "). Please try again after checking the Supabase setup."
+          : "We couldn’t save your name. Please try again.";
         submitButton.disabled = false;
         return;
       }
